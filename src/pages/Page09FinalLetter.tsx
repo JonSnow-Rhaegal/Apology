@@ -18,7 +18,7 @@ interface BurstParticle {
 }
 
 export function Page09FinalLetter({ onRestart }: Page09FinalLetterProps) {
-  const { data, isEditMode, updatePage9 } = useScrapbook();
+  const { data } = useScrapbook();
   const [particles, setParticles] = useState<BurstParticle[]>([]);
 
   const triggerShower = () => {
@@ -99,52 +99,21 @@ export function Page09FinalLetter({ onRestart }: Page09FinalLetterProps) {
           {data.page9.heading}
         </h1>
 
-        <div className="mt-5">
-          {isEditMode ? (
-            <textarea
-              rows={4}
-              value={data.page9.mainMessage}
-              onChange={(e) => updatePage9({ mainMessage: e.target.value })}
-              className="w-full rounded-xl border border-dashed border-[#B62842]/50 bg-white/80 p-3 font-editorial text-lg text-[#160C10]"
-            />
-          ) : (
-            <p className="font-editorial text-xl sm:text-2xl leading-relaxed text-[#160C10]">
-              {data.page9.mainMessage}
-            </p>
-          )}
-        </div>
+        <p className="mt-5 font-editorial text-xl sm:text-2xl leading-relaxed text-[#160C10] whitespace-pre-line">
+          {data.page9.mainMessage}
+        </p>
 
-        <div className="mt-5">
-          {isEditMode ? (
-            <input
-              type="text"
-              value={data.page9.closingLine}
-              onChange={(e) => updatePage9({ closingLine: e.target.value })}
-              className="w-full text-center rounded-lg border border-dashed border-[#B62842]/50 bg-white/80 px-3 py-1.5 font-display text-2xl font-semibold text-[#B62842]"
-            />
-          ) : (
-            <p className="font-display text-2xl sm:text-3xl font-semibold text-[#B62842]">
-              {data.page9.closingLine}
-            </p>
-          )}
-        </div>
+        <p className="mt-5 font-display text-2xl sm:text-3xl font-semibold text-[#B62842]">
+          {data.page9.closingLine}
+        </p>
 
         {/* Happier Cherry Pie + Handwritten Signature */}
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-7">
           <CherryPieCharacter expression="happy" size={148} />
           <div className="text-center sm:text-left">
-            {isEditMode ? (
-              <textarea
-                rows={2}
-                value={data.page9.signature}
-                onChange={(e) => updatePage9({ signature: e.target.value })}
-                className="rounded-lg border border-dashed border-[#B62842]/50 bg-white/80 p-2 font-script text-2xl text-[#500D1D]"
-              />
-            ) : (
-              <p className="font-script text-3xl sm:text-4xl text-[#500D1D] whitespace-pre-line leading-snug">
-                {data.page9.signature}
-              </p>
-            )}
+            <p className="font-script text-3xl sm:text-4xl text-[#500D1D] whitespace-pre-line leading-snug">
+              {data.page9.signature}
+            </p>
           </div>
         </div>
 

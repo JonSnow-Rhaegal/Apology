@@ -1,239 +1,223 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import {
-  DEFAULT_SCRAPBOOK_DATA,
-  PhotoFrame,
-  ScrapbookConfig,
-  SongTrack,
-  SurpriseItem,
-} from '../config/scrapbookData';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { SCRAPBOOK_DATA, ScrapbookConfig } from '../config/scrapbookData';
 
-const STORAGE_KEY = 'cherry_pie_scrapbook_v1';
-const REDEEMED_KEY = 'cherry_pie_redeemed_v1';
+export const BACKGROUND_AUDIO_SRC = '/assets/aistudio/nastelbom-soft-piano-638589_122c87d0.mp3';
+const DEFAULT_BG_VOLUME = 0.18;
 
 interface ScrapbookContextValue {
   data: ScrapbookConfig;
-  isEditMode: boolean;
-  setIsEditMode: (val: boolean) => void;
   redeemedIds: string[];
   toggleRedeem: (id: string) => void;
-  updateData: (updater: (prev: ScrapbookConfig) => ScrapbookConfig) => void;
-  updateStorySection: (id: string, content: string) => void;
-  updateLetter: (field: 'salutation' | 'letterContent' | 'signature', value: string) => void;
-  updatePhoto: (id: string, patch: Partial<PhotoFrame>) => void;
-  updateReason: (id: number, text: string) => void;
-  updateTrack: (id: string, patch: Partial<SongTrack>) => void;
-  updateSurprise: (id: string, patch: Partial<SurpriseItem>) => void;
-  updatePage9: (patch: Partial<ScrapbookConfig['page9']>) => void;
-  importData: (next: ScrapbookConfig) => void;
-  resetData: () => void;
-  storageWarning: string | null;
-  clearStorageWarning: () => void;
+  bgPlaying: boolean;
+  bgMuted: boolean;
+  bgVolume: number;
+  bgSessionId: number;
+  bgAudioError: boolean;
+  startBackgroundMusic: (onlyIfUntouched?: boolean) => Promise<void>;
+  pauseBackgroundMusic: (immediate?: boolean) => void;
+  toggleBackgroundMusic: () => Promise<void>;
+  toggleBackgroundMute: () => void;
+  setBackgroundVolume: (vol: number) => void;
 }
 
 const ScrapbookContext = createContext<ScrapbookContextValue | null>(null);
 
-function mergeWithDefaults(parsed: Partial<ScrapbookConfig>): ScrapbookConfig {
-  return {
-    ...DEFAULT_SCRAPBOOK_DATA,
-    ...parsed,
-    duration: DEFAULT_SCRAPBOOK_DATA.duration,
-    page1: { ...DEFAULT_SCRAPBOOK_DATA.page1, ...(parsed.page1 || {}) },
-    page2: { ...DEFAULT_SCRAPBOOK_DATA.page2, ...(parsed.page2 || {}) },
-    page3: {
-      ...DEFAULT_SCRAPBOOK_DATA.page3,
-      ...(parsed.page3 || {}),
-      sections: parsed.page3?.sections?.length
-        ? parsed.page3.sections
-        : DEFAULT_SCRAPBOOK_DATA.page3.sections,
-    },
-    page4: { ...DEFAULT_SCRAPBOOK_DATA.page4, ...(parsed.page4 || {}) },
-    page5: {
-      ...DEFAULT_SCRAPBOOK_DATA.page5,
-      ...(parsed.page5 || {}),
-      photos: parsed.page5?.photos?.length
-        ? parsed.page5.photos
-        : DEFAULT_SCRAPBOOK_DATA.page5.photos,
-    },
-    page6: {
-      ...DEFAULT_SCRAPBOOK_DATA.page6,
-      ...(parsed.page6 || {}),
-      reasons: parsed.page6?.reasons?.length
-        ? parsed.page6.reasons
-        : DEFAULT_SCRAPBOOK_DATA.page6.reasons,
-    },
-    page7: {
-      ...DEFAULT_SCRAPBOOK_DATA.page7,
-      ...(parsed.page7 || {}),
-      tracks: parsed.page7?.tracks?.length
-        ? parsed.page7.tracks
-        : DEFAULT_SCRAPBOOK_DATA.page7.tracks,
-    },
-    page8: {
-      ...DEFAULT_SCRAPBOOK_DATA.page8,
-      ...(parsed.page8 || {}),
-      surprises: parsed.page8?.surprises?.length
-        ? parsed.page8.surprises
-        : DEFAULT_SCRAPBOOK_DATA.page8.surprises,
-    },
-    page9: { ...DEFAULT_SCRAPBOOK_DATA.page9, ...(parsed.page9 || {}) },
-  };
-}
-
 export function ScrapbookProvider({ children }: { children: React.ReactNode }) {
-  const [data, setData] = useState<ScrapbookConfig>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        return mergeWithDefaults(JSON.parse(saved));
+  const [redeemedIds, setRedeemedIds] = useState<string[]>([]);
+  const [bgPlaying, setBgPlaying] = useState(false);
+  const [bgMuted, setBgMuted] = useState(false);
+  const [bgVolume, setBgVolumeState] = useState(DEFAULT_BG_VOLUME);
+  const [bgSessionId, setBgSessionId] = useState(0);
+  const [bgAudioError, setBgAudioError] = useState(false);
+
+  const bgAudioRef = useRef<HTMLAudioElement | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const userTouchedMusicRef = useRef(false);
+  const bgVolumeRef = useRef(DEFAULT_BG_VOLUME);
+  const bgMutedRef = useRef(false);
+
+  useEffect(() => {
+    bgVolumeRef.current = bgVolume;
+  }, [bgVolume]);
+
+  useEffect(() => {
+    bgMutedRef.current = bgMuted;
+  }, [bgMuted]);
+
+  const clearFadeTimer = useCallback(() => {
+    if (fadeTimerRef.current !== null) {
+      window.clearInterval(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => clearFadeTimer();
+  }, [clearFadeTimer]);
+
+  const fadeTo = useCallback(
+    (targetVolume: number, durationMs: number, onComplete?: () => void) => {
+      const audio = bgAudioRef.current;
+      clearFadeTimer();
+      if (!audio) {
+        onComplete?.();
+        return;
       }
-    } catch {
-      // Fallback to default config
+
+      const startVolume = audio.volume;
+      const steps = Math.max(1, Math.round(durationMs / 40));
+      let currentStep = 0;
+
+      fadeTimerRef.current = window.setInterval(() => {
+        currentStep += 1;
+        const progress = Math.min(1, currentStep / steps);
+        const nextVol = startVolume + (targetVolume - startVolume) * progress;
+        audio.volume = Math.max(0, Math.min(1, nextVol));
+
+        if (progress >= 1) {
+          clearFadeTimer();
+          onComplete?.();
+        }
+      }, 40);
+    },
+    [clearFadeTimer]
+  );
+
+  const startBackgroundMusic = useCallback(
+    async (onlyIfUntouched = false) => {
+      if (onlyIfUntouched && userTouchedMusicRef.current) return;
+      const audio = bgAudioRef.current;
+      if (!audio) return;
+
+      clearFadeTimer();
+      audio.muted = bgMutedRef.current;
+      const targetVol = bgMutedRef.current ? 0 : bgVolumeRef.current;
+
+      if (audio.paused) {
+        audio.volume = 0;
+        try {
+          await audio.play();
+          setBgAudioError(false);
+          setBgPlaying(true);
+          setBgSessionId((prev) => prev + 1);
+          fadeTo(targetVol, 640);
+        } catch {
+          setBgPlaying(false);
+        }
+      } else {
+        setBgPlaying(true);
+        fadeTo(targetVol, 400);
+      }
+    },
+    [clearFadeTimer, fadeTo]
+  );
+
+  const pauseBackgroundMusic = useCallback(
+    (immediate = false) => {
+      const audio = bgAudioRef.current;
+      setBgPlaying(false);
+      if (!audio || audio.paused) {
+        clearFadeTimer();
+        return;
+      }
+
+      if (immediate) {
+        clearFadeTimer();
+        audio.pause();
+        return;
+      }
+
+      fadeTo(0, 400, () => {
+        audio.pause();
+      });
+    },
+    [clearFadeTimer, fadeTo]
+  );
+
+  const toggleBackgroundMusic = useCallback(async () => {
+    userTouchedMusicRef.current = true;
+    const audio = bgAudioRef.current;
+    if (bgPlaying || (audio && !audio.paused)) {
+      pauseBackgroundMusic(false);
+    } else {
+      await startBackgroundMusic(false);
     }
-    return DEFAULT_SCRAPBOOK_DATA;
-  });
+  }, [bgPlaying, pauseBackgroundMusic, startBackgroundMusic]);
 
-  const [redeemedIds, setRedeemedIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem(REDEEMED_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
+  const toggleBackgroundMute = useCallback(() => {
+    userTouchedMusicRef.current = true;
+    const nextMuted = !bgMutedRef.current;
+    setBgMuted(nextMuted);
+    bgMutedRef.current = nextMuted;
+
+    const audio = bgAudioRef.current;
+    if (audio) {
+      clearFadeTimer();
+      audio.muted = nextMuted;
+      audio.volume = nextMuted ? 0 : bgVolumeRef.current;
     }
-  });
+  }, [clearFadeTimer]);
 
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const setBackgroundVolume = useCallback(
+    (vol: number) => {
+      userTouchedMusicRef.current = true;
+      const clamped = Math.max(0, Math.min(1, vol));
+      setBgVolumeState(clamped);
+      bgVolumeRef.current = clamped;
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      setStorageWarning(
-        'Browser storage is nearly full (likely from large photos). Export a backup file so your edits are safely saved.'
-      );
-    }
-  }, [data]);
+      const audio = bgAudioRef.current;
+      if (clamped > 0 && bgMutedRef.current) {
+        setBgMuted(false);
+        bgMutedRef.current = false;
+        if (audio) audio.muted = false;
+      }
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(REDEEMED_KEY, JSON.stringify(redeemedIds));
-    } catch {
-      // ignore
-    }
-  }, [redeemedIds]);
-
-  const updateData = (updater: (prev: ScrapbookConfig) => ScrapbookConfig) => {
-    setData((prev) => updater(prev));
-  };
+      if (audio) {
+        clearFadeTimer();
+        audio.volume = clamped;
+      }
+    },
+    [clearFadeTimer]
+  );
 
   const toggleRedeem = (id: string) => {
     setRedeemedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
-  const updateStorySection = (id: string, content: string) => {
-    updateData((prev) => ({
-      ...prev,
-      page3: {
-        ...prev.page3,
-        sections: prev.page3.sections.map((s) => (s.id === id ? { ...s, content } : s)),
-      },
-    }));
-  };
-
-  const updateLetter = (field: 'salutation' | 'letterContent' | 'signature', value: string) => {
-    updateData((prev) => ({
-      ...prev,
-      page4: {
-        ...prev.page4,
-        [field]: value,
-      },
-    }));
-  };
-
-  const updatePhoto = (id: string, patch: Partial<PhotoFrame>) => {
-    updateData((prev) => ({
-      ...prev,
-      page5: {
-        ...prev.page5,
-        photos: prev.page5.photos.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-      },
-    }));
-  };
-
-  const updateReason = (id: number, text: string) => {
-    updateData((prev) => ({
-      ...prev,
-      page6: {
-        ...prev.page6,
-        reasons: prev.page6.reasons.map((r) => (r.id === id ? { ...r, text } : r)),
-      },
-    }));
-  };
-
-  const updateTrack = (id: string, patch: Partial<SongTrack>) => {
-    updateData((prev) => ({
-      ...prev,
-      page7: {
-        ...prev.page7,
-        tracks: prev.page7.tracks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
-      },
-    }));
-  };
-
-  const updateSurprise = (id: string, patch: Partial<SurpriseItem>) => {
-    updateData((prev) => ({
-      ...prev,
-      page8: {
-        ...prev.page8,
-        surprises: prev.page8.surprises.map((s) => (s.id === id ? { ...s, ...patch } : s)),
-      },
-    }));
-  };
-
-  const updatePage9 = (patch: Partial<ScrapbookConfig['page9']>) => {
-    updateData((prev) => ({
-      ...prev,
-      page9: { ...prev.page9, ...patch },
-    }));
-  };
-
-  const importData = (next: ScrapbookConfig) => {
-    setData(mergeWithDefaults(next));
-  };
-
-  const resetData = () => {
-    setData(DEFAULT_SCRAPBOOK_DATA);
-    setRedeemedIds([]);
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(REDEEMED_KEY);
-    } catch {
-      // ignore
-    }
-  };
-
   return (
     <ScrapbookContext.Provider
       value={{
-        data,
-        isEditMode,
-        setIsEditMode,
+        data: SCRAPBOOK_DATA,
         redeemedIds,
         toggleRedeem,
-        updateData,
-        updateStorySection,
-        updateLetter,
-        updatePhoto,
-        updateReason,
-        updateTrack,
-        updateSurprise,
-        updatePage9,
-        importData,
-        resetData,
-        storageWarning,
-        clearStorageWarning: () => setStorageWarning(null),
+        bgPlaying,
+        bgMuted,
+        bgVolume,
+        bgSessionId,
+        bgAudioError,
+        startBackgroundMusic,
+        pauseBackgroundMusic,
+        toggleBackgroundMusic,
+        toggleBackgroundMute,
+        setBackgroundVolume,
       }}
     >
+      {/* Single persistent application-level soundtrack element */}
+      <audio
+        ref={bgAudioRef}
+        src={BACKGROUND_AUDIO_SRC}
+        loop
+        preload="metadata"
+        onError={() => setBgAudioError(true)}
+        onEnded={() => {
+          const audio = bgAudioRef.current;
+          if (!audio) return;
+          audio.currentTime = 0;
+          audio.play().catch(() => {
+            setBgPlaying(false);
+          });
+        }}
+      />
       {children}
     </ScrapbookContext.Provider>
   );

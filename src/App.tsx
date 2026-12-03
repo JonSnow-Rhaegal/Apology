@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpen, ChevronLeft, ChevronRight, Home, Pencil, X } from 'lucide-react';
-import { ScrapbookProvider, useScrapbook } from './context/ScrapbookContext';
-import { PersonaliseDrawer } from './components/PersonaliseDrawer';
+import { BookOpen, ChevronLeft, ChevronRight, Home, X } from 'lucide-react';
+import { ScrapbookProvider } from './context/ScrapbookContext';
+import { BackgroundMusicControl } from './components/BackgroundMusicControl';
 import { Page01Envelope } from './pages/Page01Envelope';
 import { Page02CherryPie } from './pages/Page02CherryPie';
 import { Page03OurStory } from './pages/Page03OurStory';
@@ -46,11 +46,9 @@ const pageVariants = {
 };
 
 function ScrapbookShell() {
-  const { isEditMode } = useScrapbook();
   const [currentPage, setCurrentPage] = useState(1);
   const [direction, setDirection] = useState(1);
   const [indexOpen, setIndexOpen] = useState(false);
-  const [personaliseOpen, setPersonaliseOpen] = useState(false);
 
   const goToPage = useCallback(
     (nextPage: number) => {
@@ -71,11 +69,8 @@ function ScrapbookShell() {
     if (currentPage > 1) goToPage(currentPage - 1);
   }, [currentPage, goToPage]);
 
-  // Keyboard arrow navigation when not typing
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === 'ArrowRight') handleNext();
       if (e.key === 'ArrowLeft') handlePrev();
     };
@@ -88,7 +83,7 @@ function ScrapbookShell() {
 
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden select-text">
-      {/* Minimal Top Bar (Compact <= 48px) */}
+      {/* Minimal Top Bar */}
       <header
         className={`fixed top-0 left-0 right-0 z-40 h-11 sm:h-12 px-3 sm:px-6 flex items-center justify-between backdrop-blur-md transition-colors duration-300 ${
           isDarkPage
@@ -96,7 +91,6 @@ function ScrapbookShell() {
             : 'bg-[#FFF2DF]/80 text-[#500D1D] border-b border-[#75172B]/12'
         }`}
       >
-        {/* Left: Home & Chapter Index */}
         <div className="flex items-center gap-1 sm:gap-2">
           <button
             type="button"
@@ -122,26 +116,13 @@ function ScrapbookShell() {
           </button>
         </div>
 
-        {/* Center: Subtle Progress Indicator (01 / 09) */}
         <div className="font-mono text-xs font-semibold tabular-nums tracking-widest opacity-85">
           {String(currentPage).padStart(2, '0')} / {String(TOTAL_PAGES).padStart(2, '0')}
         </div>
 
-        {/* Right: Single Primary Utility Action (Personalise) */}
-        <button
-          type="button"
-          onClick={() => setPersonaliseOpen(true)}
-          className={`min-h-[40px] px-3 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-            isEditMode
-              ? 'bg-[#B62842] text-[#FFF2DF]'
-              : isDarkPage
-              ? 'hover:bg-[#FFF2DF]/10 text-[#FFF2DF]'
-              : 'hover:bg-[#75172B]/10 text-[#500D1D]'
-          }`}
-        >
-          <Pencil className="w-3.5 h-3.5" />
-          <span>{isEditMode ? 'Editing' : 'Personalise'}</span>
-        </button>
+        <div className="flex items-center justify-end">
+          <BackgroundMusicControl isDarkPage={isDarkPage} />
+        </div>
       </header>
 
       {/* Main Single-Page Viewport Stage */}
@@ -191,7 +172,6 @@ function ScrapbookShell() {
             <span>Previous</span>
           </button>
 
-          {/* Interactive Page Progress Dots */}
           <div className="flex items-center gap-1.5" role="tablist" aria-label="Jump to page">
             {PAGE_META.map((page) => {
               const active = page.num === currentPage;
@@ -299,9 +279,6 @@ function ScrapbookShell() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Personalise Studio Drawer */}
-      <PersonaliseDrawer isOpen={personaliseOpen} onClose={() => setPersonaliseOpen(false)} />
     </div>
   );
 }

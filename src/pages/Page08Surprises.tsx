@@ -6,7 +6,7 @@ import { useScrapbook } from '../context/ScrapbookContext';
 import { CherrySprig, RibbonBow, WaxSeal } from '../components/ScrapbookDecorations';
 
 export function Page08Surprises() {
-  const { data, isEditMode, redeemedIds, toggleRedeem, updateSurprise } = useScrapbook();
+  const { data, redeemedIds, toggleRedeem } = useScrapbook();
   const [activeSurprise, setActiveSurprise] = useState<SurpriseItem | null>(null);
 
   const getCategoryIcon = (category: SurpriseItem['category']) => {
@@ -39,10 +39,6 @@ export function Page08Surprises() {
     }
   };
 
-  const liveActive = activeSurprise
-    ? data.page8.surprises.find((s) => s.id === activeSurprise.id) || activeSurprise
-    : null;
-
   return (
     <section className="relative h-full w-full bg-[#500D1D] bg-gingham-burgundy overflow-y-auto scrapbook-scroll-dark px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-24">
       <div className="mx-auto w-full max-w-5xl">
@@ -61,7 +57,7 @@ export function Page08Surprises() {
           <p className="mt-2 font-editorial text-lg text-[#F5EADB]/85">{data.page8.subheading}</p>
         </motion.div>
 
-        {/* Interactive Collection of Coupons, Notes, Promises & Hearts */}
+        {/* Interactive Collection of 6 Coupons, Notes, Promises & Hearts */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {data.page8.surprises.map((item, idx) => {
             const isRedeemed = redeemedIds.includes(item.id);
@@ -109,12 +105,12 @@ export function Page08Surprises() {
                       isDark ? 'text-[#F5EADB]/85' : 'text-[#75172B]/85'
                     }`}
                   >
-                    {item.message.trim() ? 'Tap to unfold your surprise ♡' : 'Tap to write or view message'}
+                    Tap to unfold ♡
                   </p>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-current/10 text-xs font-medium">
-                  <span>{isEditMode ? 'Tap to edit' : 'Tap to open'}</span>
+                  <span>Tap to open</span>
                   {item.redeemable && isRedeemed && (
                     <span className="inline-flex items-center gap-1 text-[#B62842]">
                       <Check className="w-3.5 h-3.5" /> Redeemed
@@ -129,7 +125,7 @@ export function Page08Surprises() {
 
       {/* Unfolding Surprise / Coupon Modal */}
       <AnimatePresence>
-        {liveActive && (
+        {activeSurprise && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -160,65 +156,32 @@ export function Page08Surprises() {
 
               <div className="pt-4 text-center">
                 <span className="text-[11px] font-semibold tracking-[0.16em] text-[#B62842] uppercase">
-                  {liveActive.label}
+                  {activeSurprise.label}
                 </span>
-
-                {isEditMode ? (
-                  <input
-                    type="text"
-                    value={liveActive.title}
-                    onChange={(e) => updateSurprise(liveActive.id, { title: e.target.value })}
-                    className="mt-2 w-full text-center rounded-lg border border-dashed border-[#B62842]/50 bg-white/80 px-3 py-1.5 font-display text-2xl font-semibold text-[#500D1D]"
-                  />
-                ) : (
-                  <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#500D1D]">
-                    {liveActive.title}
-                  </h2>
-                )}
+                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#500D1D]">
+                  {activeSurprise.title}
+                </h2>
               </div>
 
               <div className="mt-5 p-4 rounded-xl bg-[#F5EADB] border border-[#75172B]/15">
-                {isEditMode ? (
-                  <textarea
-                    rows={4}
-                    value={liveActive.message}
-                    onChange={(e) => updateSurprise(liveActive.id, { message: e.target.value })}
-                    placeholder={liveActive.placeholderMessage}
-                    className="w-full rounded-lg border border-dashed border-[#B62842]/50 bg-white/80 p-3 font-script text-2xl text-[#160C10] focus:outline-none"
-                  />
-                ) : liveActive.message.trim() ? (
-                  <p className="font-script text-2xl sm:text-[26px] leading-relaxed text-[#160C10] text-center whitespace-pre-line">
-                    {liveActive.message}
-                  </p>
-                ) : (
-                  <div className="text-center">
-                    <p className="font-editorial italic text-base text-[#75172B]/75">
-                      {liveActive.placeholderMessage}
-                    </p>
-                    <textarea
-                      rows={3}
-                      value={liveActive.message}
-                      onChange={(e) => updateSurprise(liveActive.id, { message: e.target.value })}
-                      placeholder="Type your personal message right here..."
-                      className="mt-3 w-full rounded-lg border border-dashed border-[#B62842]/45 bg-[#FFF2DF] p-2.5 font-script text-xl text-[#160C10] focus:outline-none"
-                    />
-                  </div>
-                )}
+                <p className="font-script text-2xl sm:text-[26px] leading-relaxed text-[#160C10] text-center whitespace-pre-line">
+                  {activeSurprise.message}
+                </p>
               </div>
 
               <div className="mt-6 flex items-center justify-center gap-3">
-                {liveActive.redeemable && (
+                {activeSurprise.redeemable && (
                   <button
                     type="button"
-                    onClick={() => toggleRedeem(liveActive.id)}
+                    onClick={() => toggleRedeem(activeSurprise.id)}
                     className={`min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-                      redeemedIds.includes(liveActive.id)
+                      redeemedIds.includes(activeSurprise.id)
                         ? 'bg-[#D99BA9]/40 text-[#500D1D]'
                         : 'bg-[#B62842] text-[#FFF2DF] hover:bg-[#75172B]'
                     }`}
                   >
                     <Check className="w-4 h-4" />
-                    <span>{redeemedIds.includes(liveActive.id) ? 'Redeemed ♡' : 'Redeem Coupon'}</span>
+                    <span>{redeemedIds.includes(activeSurprise.id) ? 'Redeemed ♡' : 'Redeem Coupon'}</span>
                   </button>
                 )}
 

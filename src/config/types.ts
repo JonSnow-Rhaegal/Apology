@@ -2,7 +2,6 @@ export interface StorySection {
   id: string;
   title: string;
   stampLabel: string;
-  placeholder: string;
   content: string;
 }
 
@@ -13,13 +12,12 @@ export interface PhotoFrame {
   rotation: number;
   imageUrl: string;
   caption: string;
-  placeholderCaption: string;
 }
 
 export interface LoveReason {
   id: number;
+  title: string;
   text: string;
-  placeholder: string;
   accent: 'cream' | 'ivory' | 'dusty' | 'gingham';
 }
 
@@ -28,7 +26,7 @@ export interface SongTrack {
   title: string;
   artist: string;
   note: string;
-  audioUrl: string; // Direct MP3/WAV/M4A URL, uploaded audio Data URL, or Spotify/YouTube link
+  audioUrl: string;
 }
 
 export type SurpriseCategory = 'coupon' | 'note' | 'promise' | 'heart' | 'surprise';
@@ -39,7 +37,6 @@ export interface SurpriseItem {
   label: string;
   title: string;
   message: string;
-  placeholderMessage: string;
   redeemable?: boolean;
 }
 
@@ -68,7 +65,6 @@ export interface ScrapbookConfig {
   page4: {
     heading: string;
     salutation: string;
-    letterPlaceholder: string;
     letterContent: string;
     signature: string;
   };

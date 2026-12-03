@@ -1,11 +1,10 @@
 import { motion } from 'motion/react';
 import { CherryPieCharacter } from '../components/CherryPieCharacter';
-import { EditableField } from '../components/EditableField';
 import { PressedFlower, WaxSeal } from '../components/ScrapbookDecorations';
 import { useScrapbook } from '../context/ScrapbookContext';
 
 export function Page04Letter() {
-  const { data, updateLetter } = useScrapbook();
+  const { data } = useScrapbook();
 
   return (
     <section className="relative h-full w-full bg-[#500D1D] bg-gingham-burgundy overflow-y-auto scrapbook-scroll-dark px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-24">
@@ -46,27 +45,13 @@ export function Page04Letter() {
             </h1>
 
             {/* Salutation */}
-            <div className="mt-6 font-script text-2xl sm:text-3xl text-[#75172B]">
-              <EditableField
-                value={data.page4.salutation}
-                placeholder="My dearest,"
-                onChange={(next) => updateLetter('salutation', next)}
-                ariaLabel="Letter salutation"
-                inputClassName="font-script text-2xl"
-              />
-            </div>
+            <p className="mt-6 font-script text-2xl sm:text-3xl text-[#75172B]">
+              {data.page4.salutation}
+            </p>
 
-            {/* Main Editable Handwritten Apology Letter */}
-            <div className="mt-4 min-h-[240px] font-script text-2xl sm:text-[26px] leading-[32px] text-[#160C10]">
-              <EditableField
-                value={data.page4.letterContent}
-                placeholder={data.page4.letterPlaceholder}
-                onChange={(next) => updateLetter('letterContent', next)}
-                multiline
-                rows={9}
-                ariaLabel="Personal apology letter"
-                inputClassName="font-script text-2xl leading-[32px]"
-              />
+            {/* Permanent Apology Letter */}
+            <div className="mt-4 font-script text-2xl sm:text-[26px] leading-[32px] text-[#160C10] whitespace-pre-line">
+              {data.page4.letterContent}
             </div>
 
             {/* Signature & Mini Cherry Pie */}
@@ -74,15 +59,9 @@ export function Page04Letter() {
               <CherryPieCharacter expression="shy" size={92} className="shrink-0" />
               <div className="text-right">
                 <p className="font-editorial italic text-base text-[#75172B]/80">Always yours,</p>
-                <div className="font-script text-3xl sm:text-4xl text-[#500D1D] font-bold">
-                  <EditableField
-                    value={data.page4.signature}
-                    placeholder="Your Cherry Pie ♡"
-                    onChange={(next) => updateLetter('signature', next)}
-                    ariaLabel="Letter signature"
-                    inputClassName="font-script text-2xl text-right"
-                  />
-                </div>
+                <p className="font-script text-3xl sm:text-4xl text-[#500D1D] font-bold">
+                  {data.page4.signature}
+                </p>
               </div>
             </div>
           </div>

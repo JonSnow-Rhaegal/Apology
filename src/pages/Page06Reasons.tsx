@@ -1,10 +1,9 @@
 import { motion } from 'motion/react';
-import { EditableField } from '../components/EditableField';
 import { CherrySprig, WashiTape } from '../components/ScrapbookDecorations';
 import { useScrapbook } from '../context/ScrapbookContext';
 
 export function Page06Reasons() {
-  const { data, updateReason } = useScrapbook();
+  const { data } = useScrapbook();
 
   const accentCardStyles: Record<string, string> = {
     cream: 'bg-[#FFF2DF] border-[#75172B]/20',
@@ -78,17 +77,14 @@ export function Page06Reasons() {
                   )}
                 </div>
 
-                {/* Editable Reason Content */}
-                <div className="flex-1 min-w-0 font-editorial text-lg leading-relaxed text-[#160C10]">
-                  <EditableField
-                    value={reason.text}
-                    placeholder={reason.placeholder}
-                    onChange={(next) => updateReason(reason.id, next)}
-                    multiline
-                    rows={2}
-                    ariaLabel={`Reason number ${reason.id}`}
-                    inputClassName="font-editorial text-lg"
-                  />
+                {/* Permanent Reason Title & Text */}
+                <div className="flex-1 min-w-0">
+                  <h2 className="font-display text-lg sm:text-xl font-semibold text-[#500D1D] leading-snug">
+                    {reason.title}
+                  </h2>
+                  <p className="mt-1 font-editorial text-lg leading-relaxed text-[#160C10]">
+                    {reason.text}
+                  </p>
                 </div>
               </div>
             </motion.article>

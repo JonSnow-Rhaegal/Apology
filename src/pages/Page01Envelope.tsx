@@ -8,7 +8,7 @@ interface Page01EnvelopeProps {
 }
 
 export function Page01Envelope({ onOpenNext }: Page01EnvelopeProps) {
-  const { data } = useScrapbook();
+  const { data, startBackgroundMusic } = useScrapbook();
   const [noCount, setNoCount] = useState(0);
   const [isOpening, setIsOpening] = useState(false);
 
@@ -18,6 +18,7 @@ export function Page01Envelope({ onOpenNext }: Page01EnvelopeProps) {
   const handleYes = () => {
     if (isOpening) return;
     setIsOpening(true);
+    void startBackgroundMusic(true);
     window.setTimeout(() => {
       onOpenNext();
     }, 1350);
